@@ -1,5 +1,3 @@
-# Fundrill PCB utility Copyright(c) 2026  Tinashe Gwena 
-
 import sys
 import math
 import serial
@@ -15,6 +13,7 @@ from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
 import math
 import cairo
+import configparser
 class CNCcam:
     arrayofclosest = []
     drillcoords = []
@@ -42,7 +41,7 @@ class CNCcam:
     auto_try_firsttime = True
     
     furthest_allowed_closest = 65
-    clb_mmpix = 91
+    ## clb_mmpix = 91
     
     cancnc = True
     
@@ -77,10 +76,23 @@ class CNCcam:
     
     reverse_X_axis = False
     def __init__(self,argv):
+        config = configparser.ConfigParser()
+        config.read('fundrill_config.ini')
+        
+        clb_mmpix = config['DEFAULT'].getint('PixelsPerMM')
+        
         default_file = 'outdrill_correct.drl'
         
         self.filename = sys.argv[1] if len(sys.argv) > 1 else default_file
         print("file is : " + self.filename) 
+        #self.closestdict = dict(
+        #		    x=320,
+        #		    y=240,
+        #		    radius=5,
+        #		    active=False,
+        #		    occurs=0
+        #		    )
+        
         
         for number in range(1,11):
             #print(number)
@@ -93,9 +105,13 @@ class CNCcam:
             ))
         
         
+        
+        
         if self.cancnc:
             # Open grbl serial port
-            self.cnc = serial.Serial('/dev/ttyUSB0',115200)
+            cncserialport = config['DEFAULT']['CNCDevice']
+            cncserialspeed = config['DEFAULT']['SerialSpeed']
+            self.cnc = serial.Serial(cncserialport,cncserialspeed)
             
             # Wake up grbl
             newlines = "\r\n\r\n"
@@ -112,14 +128,27 @@ class CNCcam:
             
             self.cnc_set_home()
             
+            #cnczero = "G10 P0 L20 X0 Y0 Z0" + "\n"
+            
+            #self.cnc.write(cnczero.encode()) # Send g-code block to grbl
+            #grbl_out = self.cnc.readline() # Wait for grbl response with carriage return
+            
+            #print(grbl_out)
         
         #camera = cv.VideoCapture(0)
         self.camera = cv.VideoCapture(0)   
         print("hello")
         
+        #ret, src = self.camera.read()
+        #cv.circle(src, (320, 240), self.furthest_allowed_closest, (200, 0, 0), 1)
+        #cv.imshow("detected circles", src)
     
     def start_timer(self):
         self.timestart = time.perf_counter()
+        
+        #    tutorial = feed.get_article(0)
+        
+        #    toc = time.perf_counter()
         
     
     def time_elapsed(self):
@@ -187,6 +216,7 @@ class CNCcam:
                     num_retries  += 1
                     print("CNC status retries " + str(num_retries))
                     time.sleep(0.5)
+                
                 
             
         
@@ -264,11 +294,22 @@ class CNCcam:
                 return -1
             
             
+            
+            
+            #cv.circle(src, (320, 240), self.furthest_allowed_closest, (200, 0, 0), 1)
+            #cv.imshow("detected circles", src)
+            
             gray = cv.cvtColor(src, cv.COLOR_BGR2GRAY)
             
             gray = cv.medianBlur(gray, 5)
             
             rows = gray.shape[0]
+            #self.circles = cv.HoughCircles(gray, cv.HOUGH_GRADIENT, 1, rows / 8,
+            #                                   param1=100, param2=22,
+            #                                   minRadius=11, maxRadius=32)
+            #changed maxRadius to 32 from 23	
+            
+            
             
             minimum_radius = int((circle_diameter/2)*self.clb_mmpix * 0.7)
             maximum_radius = int((circle_diameter/2)*self.clb_mmpix * 1.3)
@@ -297,11 +338,24 @@ class CNCcam:
                         self.start_timer()
                     
                     
+                    ##center = (i[0], i[1])
+                    # circle center
+                    ##cv.circle(src, center, 1, (0, 100, 100), 3)
+                    # circle outline
+                    ##radius = i[2]
+                    ##cv.circle(src, center, radius, (255, 0, 255), 3)
+                    
+                    
                 
                 if closest_found:
                     #print(frame_count)
                     #cv.circle(src, closest_circle, closest_radius, (0, 200, 0), 3)
                     self.framecount += 1
+                    
+                    #print("occurses " + str(self.arrayofclosest[0]['occurs']) + " | "  + str(self.arrayofclosest[1]['occurs']) + " | "  + str(self.arrayofclosest[2]['occurs']) + " | "  + str(self.arrayofclosest[3]['occurs']) + " | "  + str(self.arrayofclosest[4]['occurs']) )
+                    #print("activses " + str(self.arrayofclosest[0]['active']) + " | "  + str(self.arrayofclosest[1]['active']) + " | "  + str(self.arrayofclosest[2]['active']) + " | "  + str(self.arrayofclosest[3]['active']) + " | "  + str(self.arrayofclosest[4]['active']) )
+                    
+                    
                     
                     if self.framecount < 45 and not closest_occurrence_thresh:
                         closest_match_found = False
@@ -344,6 +398,13 @@ class CNCcam:
                         most_occurs = 0
                         last_distance = 250
                         
+                        #auto_try_count += 1
+                        #if auto_try_count > 25 {
+                        #	next_find_ready = True
+                        #	auto_try_count = 0
+                        
+                        #   }
+                        
                         for a_closest in self.arrayofclosest:
                             #print(a_closest)
                             if a_closest['active']:
@@ -362,6 +423,9 @@ class CNCcam:
                             a_closest['occurs'] = 0
                             a_closest['active'] = False
                             
+                        
+                        #framecount = 0
+                        # cv.circle(src, closest_circle, closest_radius, (0, 200, 0), 3)
                         
                         
                         if not self.real_closest_exists and some_hope and num_retries < 5:
@@ -535,6 +599,9 @@ class CNCcam:
                         
                     
                 
+                # self.min_coordsX = temp_Xcoord
+                # self.min_coordsY = temp_Ycoord
+                
                 
                 if a_closest_found:
                     
@@ -571,6 +638,12 @@ class CNCcam:
         
         self.adj_min_coordsX = real_min_coordsX
         self.adj_min_coordsY = real_min_coordsY
+        
+        #for a_current_drillcoord in self.drillcoords {
+        #print(str(a_current_drillcoord[0]) + " | " + str(a_current_drillcoord[1]) + " | " + str(a_current_drillcoord[2]) + " | " + str(a_current_drillcoord[3]) )
+        
+        #}
+        #print("minx: " + str(self.mycnccam.min_coordsX) + " maxx: " + str(self.mycnccam.max_coordsX) + " scale: " + str(self.scale_coordsXY))
         
     
     def closecnc(self):
@@ -628,16 +701,36 @@ class Handler:
     
     def on_btn_for_misc_clicked(self, button):
         print("writing data ...")
+        #self.mycnccam.start_timer()
+        #self.mycnccam.check_closest()
         
-        X_correction =  1.45
-        Y_correction =  -4.496
+        #x = threading.Thread(target=self.mycnccam.check_closest, args=())
+        
+        #x.start()
+        
+        
+        #correction parameters from camera to drill x = 1.6  y = -4.496
+        
+        #X_correction =  1.45
+        #Y_correction =  -4.496
+        X_correction = config['DEFAULT'].getfloat('XOffset')
+        Y_correction = config['DEFAULT'].getfloat('YOffset')
+        
+        
         
         current_size_id = -1
         
-        feed_rate = 70
-        spindle_speed = 200
-        mark_depth = 0.2
-        drill_depth = 1.9
+        #feed_rate = 70
+        #spindle_speed = 200
+        #mark_depth = 0.2
+        #drill_depth = 1.9
+        
+        feed_rate = config['DEFAULT'].getint('FeedRate')
+        spindle_speed = config['DEFAULT'].getfloat('SpindleSpeed')
+        mark_depth = config['DEFAULT'].getfloat('MarkDepth')
+        drill_depth = config['DEFAULT'].getfloat('DrillDepth')
+        
+        
         
         for a_correctcoord in self.mycnccam.drillcoords:
             
@@ -650,6 +743,10 @@ class Handler:
             
             #arrayofclosest.append(closestdict)
         
+        
+        #self.mycnccam.drillcoords[drill_id][2] = drill_xpos - (320 - self.mycnccam.real_closest_circle[0])/self.mycnccam.clb_mmpix 
+        #	self.mycnccam.drillcoords[drill_id][3] = drill_ypos + (240 - self.mycnccam.real_closest_circle[1])/self.mycnccam.clb_mmpix
+        #	self.mycnccam.drillcoords[drill_id][4] = True
         
         print("... done")
         
@@ -668,6 +765,10 @@ class Handler:
         for a_correctcoord in self.mycnccam.drillcoords:
             
             if a_correctcoord[4]:
+                #if a_correctcoord[6] != current_size_id {
+                #    print("T" + str(self.mycnccam.drill_size_definitions[a_correctcoord[6]]['id']))
+                #    current_size_id = a_correctcoord[6]
+                #}
                 
                 checkfile.write("G00 X" + ("%0.4f" % (a_correctcoord[2] - X_correction)) + "Y" + ("%0.4f" % (a_correctcoord[3] - Y_correction)) + "\n")
                 checkfile.write("G01 Z0.0000\n")
@@ -685,6 +786,9 @@ class Handler:
         
         checkfile.close()
         
+        
+        
+        
         #----------------------- we write marking file ------------------------
         markfile = open("output_mark.gcode", "w")
         
@@ -699,12 +803,18 @@ class Handler:
         for a_correctcoord in self.mycnccam.drillcoords:
             
             if a_correctcoord[4]:
+                #if a_correctcoord[6] != current_size_id {
+                #    print("T" + str(self.mycnccam.drill_size_definitions[a_correctcoord[6]]['id']))
+                #    current_size_id = a_correctcoord[6]
+                #}
                 
                 markfile.write("G00 X" + ("%0.4f" % (a_correctcoord[2] - X_correction)) + "Y" + ("%0.4f" % (a_correctcoord[3] - Y_correction)) + "\n")
                 markfile.write("G00 Z1.0000\n")
                 markfile.write("G01 Z" + ("%0.4f" % (-1*mark_depth)) + "\n")
                 markfile.write("G01 Z0\n")
-                
+                #markfile.write("M5\n")
+                #markfile.write("M6\n")
+                #markfile.write("M0\n")
                 markfile.write("G00 Z2.5000\n")
             
             #arrayofclosest.append(closestdict)
@@ -714,6 +824,7 @@ class Handler:
         markfile.write("M05\n")
         
         markfile.close()
+        
         
         #----------------------- we write drilling file ------------------------
         drillfile = open("output_drill.gcode", "w")
@@ -753,7 +864,9 @@ class Handler:
                 drillfile.write("G00 Z1.0000\n")
                 drillfile.write("G01 Z" + ("%0.4f" % (-1*drill_depth)) + "\n")
                 drillfile.write("G01 Z0\n")
-                
+                #markfile.write("M5\n")
+                #markfile.write("M6\n")
+                #markfile.write("M0\n")
                 drillfile.write("G00 Z2.5000\n")
             
             #arrayofclosest.append(closestdict)
@@ -763,6 +876,8 @@ class Handler:
         drillfile.write("M05\n")
         
         drillfile.close()
+        
+        
         
     
     def init_margins(self):
@@ -793,9 +908,14 @@ class Handler:
         
     
     def __init__(self):
+        config = configparser.ConfigParser()
+        config.read('fundrill_config.ini')
+        
         for i in range(0,3):
             print("init calib" + str(i))
             self.calib_anchor.append([-1, 0, 0, False])
+        
+        
         
         
     
@@ -820,6 +940,27 @@ class Handler:
         cr.set_line_width(1)
         cr.set_source_rgb(0.7, 0.2, 0.0)
         
+        #w = self.allocation.width
+        #h = self.allocation.height
+        
+        #w = 800
+        #h = 500
+        
+        
+        #cr.translate(w/2, h/2)
+        #cr.arc(0, 0, 50, 0, 2*math.pi)
+        #cr.stroke_preserve()
+        
+        #cr.set_source_rgb(0.3, 0.4, 0.6)
+        #cr.fill()
+        
+        
+        
+        
+        #xpos = (self.mycnccam.drillcoords[self.mycnccam.current_coordinate_index][0] - self.mycnccam.min_coordsX) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsX
+        #ypos = 700 - ((self.mycnccam.drillcoords[self.mycnccam.current_coordinate_index][1]  - self.mycnccam.min_coordsY) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsY) 
+        
+        
         drill_id = self.mycnccam.current_coordinate_index
         drill_location = self.get_drill_on_screen(drill_id)
         
@@ -831,6 +972,8 @@ class Handler:
         cr.fill()
         
         if self.tgl_drill_verify.get_active():
+            #xpos = (self.mycnccam.drillcoords[self.drill_to_verify][0] - self.mycnccam.min_coordsX) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsX
+            #ypos = 700 - ((self.mycnccam.drillcoords[self.drill_to_verify][1]  - self.mycnccam.min_coordsY) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsY) 
             
             drill_id = self.drill_to_verify
             drill_location = self.get_drill_on_screen(drill_id)
@@ -845,8 +988,15 @@ class Handler:
             cr.fill()
         
         
+        
+        
+        #len(self.drillcoords)
+        #for i in range(0,3){
         for an_anchor in self.calib_anchor:
             if an_anchor[0] != -1:
+                #xpos = (self.mycnccam.drillcoords[self.calib_anchor[i][0]][0] - self.mycnccam.min_coordsX) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsX
+                #ypos = 700 - ((self.mycnccam.drillcoords[self.calib_anchor[i][0]][1]  - self.mycnccam.min_coordsY) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsY) 
+                #drill_diameter = int(self.mycnccam.drill_size_definitions[self.mycnccam.drillcoords[self.calib_anchor[i][0]][6]]['size'] * 10) + 1
                 
                 drill_id = an_anchor[0]
                 drill_location = self.get_drill_on_screen(drill_id)
@@ -871,6 +1021,9 @@ class Handler:
         
         #for i in range(self.mycnccam.num_coords){
         for i in range(len(self.mycnccam.drillcoords)):
+            # xpos = (self.mycnccam.drillcoords[i][0] - self.mycnccam.min_coordsX) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsX
+            # ypos = 700 - ((self.mycnccam.drillcoords[i][1]  - self.mycnccam.min_coordsY) * self.mycnccam.scale_coordsXY + self.mycnccam.margin_coordsY) 
+            # drill_diameter = int(self.mycnccam.drill_size_definitions[self.mycnccam.drillcoords[i][6]]['size'] * 10)
             
             drill_id = i
             drill_location = self.get_drill_on_screen(drill_id)
@@ -891,14 +1044,31 @@ class Handler:
                 
             
             
+            
             #cr.set_line_width(1)
             cr.set_source_rgb(0.7, 0.2, 0.0)
             #print("drawing " + str(i) + " x: " + str(xpos)  + " y: " + str(ypos))
             
+            
             #cr.translate(xpos, ypos)
             cr.arc(xpos, ypos, drill_diameter, 0, 2*math.pi)
             cr.stroke()
+            #cr.stroke_preserve()
             
+            
+            
+            
+            ##cr.set_source_rgb(0.3, 0.4, 0.6)
+            ##cr.fill()
+            
+            #if not self.temp_drillcoords[i][2] {
+            #distance = math.sqrt((current_drill_X - self.temp_drillcoords[i][0])**2 + (current_drill_Y - self.temp_drillcoords[i][1])**2)
+            
+            #if distance < closest_distance{
+            #closest_drill = i
+            #closest_distance = distance
+            #}
+            #}
         
     
     def on_camimage_draw(self, widget, event):
@@ -967,6 +1137,7 @@ class Handler:
                 
                 cv.circle(src, (320, 240), self.mycnccam.furthest_allowed_closest, (200, 0, 0), 1)
                 
+                
                 pb = GdkPixbuf.Pixbuf.new_from_data(src.tostring(),
                 GdkPixbuf.Colorspace.RGB,
                 False,
@@ -993,6 +1164,10 @@ class Handler:
         #self.mycnccam.start_timer()
         self.mycnccam.check_closest()
         
+        #x = threading.Thread(target=self.mycnccam.check_closest, args=())
+        
+        #x.start()
+        
         print("... done")
     
     def find_drill(self, xpos, ypos):
@@ -1014,6 +1189,14 @@ class Handler:
                 return_drill = i
                 last_distance = distance
             
+            #if not self.temp_drillcoords[i][2] {
+            #distance = math.sqrt((current_drill_X - self.temp_drillcoords[i][0])**2 + (current_drill_Y - self.temp_drillcoords[i][1])**2)
+            
+            #if distance < closest_distance{
+            #closest_drill = i
+            #closest_distance = distance
+            #}
+            #}
         
         
         return return_drill
@@ -1038,7 +1221,20 @@ class Handler:
         filter_any.set_name("Any files")
         filter_any.add_pattern("*")
         dialog.add_filter(filter_any)
+        #filter_text = Gtk.FileFilter()
+        #filter_text.set_name('Text files')
+        #filter_text.add_mime_type('text/plain')
+        #dialog.add_filter(filter_text)
         
+        #filter_py = Gtk.FileFilter()
+        #filter_py.set_name('Python files')
+        #filter_py.add_mime_type('text/x-python')
+        #dialog.add_filter(filter_py)
+        
+        #filter_img = Gtk.FileFilter()
+        #filter_img.set_name('Image')
+        #filter_img.add_mime_type('image/*')
+        #dialog.add_filter(filter_img)
     
     def on_darea_button_press_event(self, widget, event):
         
@@ -1087,7 +1283,9 @@ class Handler:
                     
                 
                 elif self.calibrate_stage ==  4:
-                    
+                    #self.calib_anchor[2][0] = drill_id
+                    #drill_xpos += self.calib_displaceX
+                    #drill_ypos += self.calib_displaceY
                     self.mycnccam.cnc_goto( drill_xpos, drill_ypos)
                 
                 
@@ -1113,6 +1311,8 @@ class Handler:
         
         print("x,y ", "%0.3f" % ((320 - event.x)/self.mycnccam.clb_mmpix), "%0.3f" % ((event.y - 240)/self.mycnccam.clb_mmpix))
         
+        
+        # self.mycnccam.cnc_get_position()
         
         if  self.tgl_cnc_calibrate.get_active():
             if self.calibrate_stage < 4:
@@ -1170,6 +1370,14 @@ class Handler:
                 
                 M = np.dot(T2,np.linalg.inv(T1))
                 
+                #M = multiply(T2, matrix_invert(T1))
+                
+                #A = [[6, 7],
+                #      [8, 9]]
+                
+                #B = [[1, 3],
+                #      [5, 7]]
+                
                 print(M)
                 
                 #y = np.linalg.inv(x) 
@@ -1179,6 +1387,10 @@ class Handler:
                     incoordmatrix = [[a_drillcoord[2]],
                     [a_drillcoord[3]],
                     [1]]
+                    
+                    #incoordmatrix[0][0] = xcoord
+                    #incoordmatrix[1][0] = ycoord
+                    #incoordmatrix[2][0] = 1
                     
                     outcoordmatrix = np.dot(M,incoordmatrix)
                     a_drillcoord[2] = outcoordmatrix[0][0]
@@ -1204,6 +1416,9 @@ class Handler:
                 cam_peturbX = ((320 - (event.x - 12))/self.mycnccam.clb_mmpix)
                 cam_peturbY = (((event.y - 13) - 240)/self.mycnccam.clb_mmpix)
                 
+                #print("x,y ", "%0.3f" % ((320 - event.x)/self.mycnccam.clb_mmpix), "%0.3f" % ((event.y - 240)/self.mycnccam.clb_mmpix))
+                
+                #for i in range(self.mycnccam.num_coords){
                 for a_drillcoord in self.mycnccam.drillcoords:
                     a_drillcoord[2] -= cam_peturbX
                     a_drillcoord[3] -= cam_peturbY
@@ -1213,14 +1428,28 @@ class Handler:
             
             
         elif  self.tgl_cnc_autohome.get_active():
+            #current_drill_id = self.mycnccam.current_coordinate_index
+            #self.mycnccam.drillcoords[current_drill_id][2] -= cam_peturbX
+            #self.mycnccam.drillcoords[current_drill_id][3] -= cam_peturbY
+            #self.mycnccam.drillcoords[current_drill_id][4] = True
+            #print("manually verified " + str(current_drill_id))
+            
+            #drill_xpos = self.mycnccam.drillcoords[current_drill_id][2]
+            #drill_ypos = self.mycnccam.drillcoords[current_drill_id][3]
+            #self.mycnccam.cnc_goto( drill_xpos, drill_ypos)
             
             self.mycnccam.cnc_set_home()
             #self.mycnccam.cnc_goto( cam_peturbX, cam_peturbY)
             drill_id = self.mycnccam.current_coordinate_index
             drill_size = self.mycnccam.drill_size_definitions[self.mycnccam.drillcoords[drill_id][6]]['size']
             
+            #print("XaXpos" + str(self.mycnccam.current_coordinate_X - cam_peturbX))
+            
+            #print("YaYpos" + str(self.mycnccam.current_coordinate_Y - cam_peturbY))
+            
             self.mycnccam.cnc_goto(0 - cam_peturbX, 0 - cam_peturbY )
             cam_coords = self.verify_drill_also(0 - cam_peturbX, 0 - cam_peturbY, drill_size)
+            
             
             if cam_coords['valid']:
                 #self.calib_anchor[self.calibrate_stage - 1][1] = cam_coords['x']
@@ -1293,6 +1522,7 @@ class Handler:
         
         
         widget.queue_draw()
+        
         self.darea.queue_draw()
     
     def verify_drill(self, drill_id):
@@ -1328,6 +1558,9 @@ class Handler:
     def verify_drill_also(self, xcoord, ycoord, drill_size):
         ret_coords = dict()
         ret_coords['valid'] = False
+        # d['str'] = "GeeksforGeeks"
+        # d['x'] = 20
+        # return d
         
         drill_xpos = xcoord
         drill_ypos = ycoord
@@ -1344,6 +1577,10 @@ class Handler:
         
         time.sleep(0.1)
         
+        ##self.mycnccam.drillcoords[drill_id][5] = True
+        
+        #num_retries = 0
+        #self.mycnccam.camera_display()
         if self.mycnccam.real_closest_exists:
             #correctcoords.append(( (drillcoords[correction_index][0] - (320 - real_closest_circle[0])/clb_mmpix), drillcoords[correction_index][1] + (240 - real_closest_circle[1])/clb_mmpix)) 
             
@@ -1354,9 +1591,14 @@ class Handler:
             
             print("Ypos" + str(ret_coords['y']))
             
-            
+            #	self.mycnccam.drillcoords[drill_id][2] = drill_xpos - (320 - self.mycnccam.real_closest_circle[0])/self.mycnccam.clb_mmpix 
+            #	self.mycnccam.drillcoords[drill_id][3] = drill_ypos + (240 - self.mycnccam.real_closest_circle[1])/self.mycnccam.clb_mmpix
+            #	self.mycnccam.drillcoords[drill_id][4] = True
         
         
+        ##else {
+        ##	self.mycnccam.drillcoords[drill_id][4] = False
+        ##   }
         
         return ret_coords
     
@@ -1373,6 +1615,7 @@ class Handler:
             
             self.current_coordinate_X = 0
             self.current_coordinate_Y = 0
+        
         
         
     
@@ -1493,6 +1736,7 @@ if __name__ == "__main__":
     
     myHandler = Handler()
     builder = Gtk.Builder()
+    ##builder.add_from_file("python/drill_triel2.glade")
     builder.add_from_file("fundrill.gui")
     builder.connect_signals(myHandler)
     
@@ -1521,6 +1765,13 @@ if __name__ == "__main__":
     myHandler.btn_drill_check = builder.get_object("btn_drill_check")
     
     window.show_all()
+    
+    #main(sys.argv[1:])
+    #inits(sys.argv[1:])
+    #x = threading.Thread(target=main, args=())
+    
+    #x.start()
+    
     
     
     myHandler.mycnccam = CNCcam(sys.argv[1:])
