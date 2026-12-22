@@ -44,7 +44,7 @@ _It is ultra important to ensure that the CNC is set to **HOME** before exiting 
 
 ---
 
-##Physical Drilling
+## Physical Drilling
 
 The drilling is done using a g-code sender. In my case I use Flatcam, I also used UGS with no problems. The first file to load is the "check.gcode" file. The purpose of this file is to check that the spindle is properly centred to the drill holes. I run this on a few holes and manually turn the spindle to ensure that it's properly centred. Once satisfied that the spindle is properly positioned, HOME the CNC and proceed with the "mark.gcode" file.
 
