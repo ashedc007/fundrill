@@ -12,14 +12,14 @@ Download Fundrill into a folder and make sure the following files are present: f
 ## Preparation
 The program is then started by running the command 
 
-```python
+```
     python fundrill.py
 ```  
 
 
 which would present the following screen:
 
-![Start screen](images/start_screen.png)
+![Start screen](images/screen_start.png)
 
 
 The next step is to load the drill file via the *File, Open* menu. That should load the drill positions which should show in the left part of the screen.
